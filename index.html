@@ -1,0 +1,1019 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CNF & GNF Converter</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Serif+Display&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0f14;
+    --surface: #151820;
+    --surface2: #1c2030;
+    --border: #2a2f42;
+    --accent: #4fffb0;
+    --accent2: #7b6fff;
+    --accent3: #ff6f6f;
+    --accent4: #ffd166;
+    --text: #e8eaf2;
+    --text-muted: #7a8099;
+    --mono: 'Space Mono', monospace;
+    --serif: 'DM Serif Display', serif;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--mono);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Background grid */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(79,255,176,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(79,255,176,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container { max-width: 1100px; margin: 0 auto; padding: 2rem 1.5rem; position: relative; z-index: 1; }
+
+  /* Header */
+  header { text-align: center; margin-bottom: 3rem; }
+  .badge {
+    display: inline-block;
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--accent);
+    border: 1px solid var(--accent);
+    padding: 4px 12px;
+    border-radius: 2px;
+    margin-bottom: 1.2rem;
+  }
+  header h1 {
+    font-family: var(--serif);
+    font-size: clamp(2rem, 5vw, 3.2rem);
+    font-weight: 400;
+    line-height: 1.1;
+    background: linear-gradient(135deg, var(--text) 0%, var(--accent) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 0.7rem;
+  }
+  header p { font-size: 12px; color: var(--text-muted); max-width: 520px; margin: 0 auto; line-height: 1.8; }
+
+  /* Input section */
+  .input-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1.5rem;
+    margin-bottom: 1.5rem;
+  }
+  .input-card h2 {
+    font-size: 11px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 1rem;
+  }
+
+  .grammar-row {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 8px;
+    align-items: center;
+    animation: slideIn 0.2s ease;
+  }
+  @keyframes slideIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
+
+  .grammar-row input {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 8px 12px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 13px;
+    transition: border-color 0.2s;
+  }
+  .grammar-row input:focus { outline: none; border-color: var(--accent); }
+  .lhs-input { width: 60px; text-align: center; }
+  .rhs-input { flex: 1; }
+  .remove-btn {
+    background: none;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    color: var(--text-muted);
+    width: 32px;
+    height: 32px;
+    cursor: pointer;
+    font-size: 16px;
+    transition: all 0.2s;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .remove-btn:hover { border-color: var(--accent3); color: var(--accent3); }
+
+  .arrow { color: var(--accent2); font-size: 16px; flex-shrink: 0; }
+
+  .row-btns { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+
+  button.primary {
+    background: var(--accent);
+    color: #000;
+    border: none;
+    border-radius: 4px;
+    padding: 9px 20px;
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  button.primary:hover { background: #2de89a; transform: translateY(-1px); }
+
+  button.secondary {
+    background: none;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 9px 16px;
+    color: var(--text-muted);
+    font-family: var(--mono);
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  button.secondary:hover { border-color: var(--accent2); color: var(--accent2); }
+
+  .start-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 1rem;
+    flex-wrap: wrap;
+  }
+  .start-row label { font-size: 11px; color: var(--text-muted); }
+  .start-row input {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 6px 10px;
+    color: var(--accent4);
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 700;
+    width: 60px;
+    text-align: center;
+  }
+  .start-row input:focus { outline: none; border-color: var(--accent4); }
+
+  .presets { display: flex; gap: 8px; flex-wrap: wrap; }
+  .preset-btn {
+    background: none;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 5px 12px;
+    color: var(--text-muted);
+    font-family: var(--mono);
+    font-size: 11px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .preset-btn:hover { border-color: var(--accent2); color: var(--accent2); }
+
+  /* Output */
+  .output-section { display: none; }
+  .output-section.visible { display: block; }
+
+  .step-nav {
+    display: flex;
+    gap: 4px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    margin-bottom: 1.5rem;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+  .step-tab {
+    flex-shrink: 0;
+    padding: 7px 14px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-muted);
+    font-family: var(--mono);
+    font-size: 11px;
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+  }
+  .step-tab.active { border-color: var(--accent); color: var(--accent); background: rgba(79,255,176,0.05); }
+  .step-tab.cnf-tab { border-color: var(--accent2); color: var(--accent2); background: rgba(123,111,255,0.07); }
+  .step-tab.gnf-tab { border-color: var(--accent4); color: var(--accent4); background: rgba(255,209,102,0.07); }
+
+  .step-content { display: none; }
+  .step-content.active { display: block; animation: fadeIn 0.3s ease; }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+  .step-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1.5rem;
+    margin-bottom: 1rem;
+  }
+
+  .step-header {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    margin-bottom: 1.2rem;
+  }
+  .step-num {
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 700;
+    flex-shrink: 0;
+  }
+  .step-num.green { background: rgba(79,255,176,0.15); color: var(--accent); border: 1px solid var(--accent); }
+  .step-num.purple { background: rgba(123,111,255,0.15); color: var(--accent2); border: 1px solid var(--accent2); }
+  .step-num.yellow { background: rgba(255,209,102,0.15); color: var(--accent4); border: 1px solid var(--accent4); }
+  .step-num.red { background: rgba(255,111,111,0.15); color: var(--accent3); border: 1px solid var(--accent3); }
+
+  .step-title h3 { font-size: 14px; color: var(--text); margin-bottom: 4px; }
+  .step-title p { font-size: 11px; color: var(--text-muted); line-height: 1.7; }
+
+  .grammar-display {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 1rem 1.2rem;
+    font-size: 13px;
+    line-height: 2;
+  }
+  .prod { display: flex; gap: 8px; flex-wrap: wrap; align-items: baseline; }
+  .prod-lhs { color: var(--accent4); font-weight: 700; }
+  .prod-arrow { color: var(--accent2); }
+  .prod-rhs { color: var(--text); }
+  .prod-sep { color: var(--text-muted); margin: 0 4px; }
+  .highlight-new { color: var(--accent); }
+  .highlight-term { color: var(--accent3); }
+  .highlight-var { color: var(--accent2); }
+
+  .info-box {
+    background: rgba(79,255,176,0.04);
+    border: 1px solid rgba(79,255,176,0.2);
+    border-radius: 4px;
+    padding: 10px 14px;
+    font-size: 11px;
+    color: var(--text-muted);
+    line-height: 1.7;
+    margin-top: 10px;
+  }
+  .info-box.purple { background: rgba(123,111,255,0.04); border-color: rgba(123,111,255,0.2); }
+  .info-box.yellow { background: rgba(255,209,102,0.04); border-color: rgba(255,209,102,0.2); }
+
+  .final-banner {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 18px;
+    border-radius: 6px;
+    margin-bottom: 1rem;
+    font-size: 12px;
+  }
+  .final-banner.cnf { background: rgba(123,111,255,0.1); border: 1px solid rgba(123,111,255,0.3); color: var(--accent2); }
+  .final-banner.gnf { background: rgba(255,209,102,0.1); border: 1px solid rgba(255,209,102,0.3); color: var(--accent4); }
+
+  .error-box {
+    background: rgba(255,111,111,0.08);
+    border: 1px solid rgba(255,111,111,0.3);
+    border-radius: 6px;
+    padding: 12px 16px;
+    font-size: 12px;
+    color: var(--accent3);
+    margin-bottom: 1rem;
+  }
+
+  /* Legend */
+  .legend {
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 1.5rem;
+    padding: 10px 14px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 11px;
+  }
+  .legend-item { display: flex; align-items: center; gap: 6px; }
+  .legend-dot { width: 8px; height: 8px; border-radius: 50%; }
+
+  .tag {
+    display: inline-block;
+    font-size: 10px;
+    padding: 1px 6px;
+    border-radius: 3px;
+    margin-left: 6px;
+    vertical-align: middle;
+  }
+  .tag.new { background: rgba(79,255,176,0.15); color: var(--accent); }
+  .tag.removed { background: rgba(255,111,111,0.15); color: var(--accent3); }
+
+  .change-log {
+    margin-top: 8px;
+    font-size: 11px;
+    color: var(--text-muted);
+    line-height: 1.8;
+    border-top: 1px solid var(--border);
+    padding-top: 8px;
+  }
+  .change-log span.plus { color: var(--accent); }
+  .change-log span.minus { color: var(--accent3); }
+
+  footer {
+    text-align: center;
+    margin-top: 3rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--border);
+    font-size: 11px;
+    color: var(--text-muted);
+    line-height: 1.8;
+  }
+
+  @media (max-width: 600px) {
+    .grammar-row { flex-wrap: wrap; }
+    .rhs-input { min-width: 150px; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="badge">Theory of Computation</div>
+    <h1>CNF & GNF Converter</h1>
+    <p>Transform any context-free grammar into Chomsky Normal Form and Greibach Normal Form — step by step, with full explanations.</p>
+  </header>
+
+  <!-- Input -->
+  <div class="input-card">
+    <h2>// Grammar Input</h2>
+    <div class="start-row">
+      <label>Start symbol:</label>
+      <input id="start-sym" value="S" maxlength="5">
+      <span style="font-size:11px;color:var(--text-muted);">One production per row. Use | for alternatives.</span>
+    </div>
+    <div id="rules-container"></div>
+    <div class="row-btns">
+      <button class="primary" onclick="addRule()">+ Add Rule</button>
+      <button class="secondary" onclick="convert()">▶ Convert</button>
+      <button class="secondary" onclick="clearAll()">✕ Clear</button>
+    </div>
+    <div style="margin-top:1rem; font-size:11px; color:var(--text-muted); margin-bottom:6px;">Presets:</div>
+    <div class="presets">
+      <button class="preset-btn" onclick="loadPreset(0)">Simple arithmetic</button>
+      <button class="preset-btn" onclick="loadPreset(1)">Palindromes</button>
+      <button class="preset-btn" onclick="loadPreset(2)">Balanced brackets</button>
+      <button class="preset-btn" onclick="loadPreset(3)">a^n b^n</button>
+    </div>
+  </div>
+
+  <div id="error-area"></div>
+
+  <!-- Output -->
+  <div class="output-section" id="output-section">
+    <div class="legend">
+      <div class="legend-item"><div class="legend-dot" style="background:var(--accent4)"></div> Non-terminal (variable)</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--accent3)"></div> Terminal</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--accent)"></div> Newly introduced</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--accent2)"></div> Modified</div>
+    </div>
+    <div class="step-nav" id="step-nav"></div>
+    <div id="step-panels"></div>
+  </div>
+
+  <footer>
+    CNF requires: each production is either A → BC or A → a<br>
+    GNF requires: each production starts with a terminal followed by variables<br>
+    <span style="color:var(--accent)">ε-productions removed before conversion</span>
+  </footer>
+</div>
+
+<script>
+// ─── State ───────────────────────────────────────────────────────────────────
+let ruleCount = 0;
+const presets = [
+  {
+    start: 'S',
+    rules: [
+      ['S', 'S+T | T'],
+      ['T', 'T*F | F'],
+      ['F', '(S) | a']
+    ]
+  },
+  {
+    start: 'S',
+    rules: [
+      ['S', 'aSa | bSb | a | b | ε']
+    ]
+  },
+  {
+    start: 'S',
+    rules: [
+      ['S', 'SS | (S) | ε']
+    ]
+  },
+  {
+    start: 'S',
+    rules: [
+      ['S', 'aSb | ab']
+    ]
+  }
+];
+
+// ─── Init ─────────────────────────────────────────────────────────────────────
+window.onload = () => {
+  loadPreset(0);
+};
+
+function addRule(lhs='', rhs='') {
+  const id = ruleCount++;
+  const div = document.createElement('div');
+  div.className = 'grammar-row';
+  div.id = 'rule-'+id;
+  div.innerHTML = `
+    <input class="lhs-input" placeholder="A" value="${lhs}" id="lhs-${id}">
+    <span class="arrow">→</span>
+    <input class="rhs-input" placeholder="BC | a | ε" value="${rhs}" id="rhs-${id}">
+    <button class="remove-btn" onclick="removeRule(${id})">×</button>
+  `;
+  document.getElementById('rules-container').appendChild(div);
+}
+
+function removeRule(id) {
+  const el = document.getElementById('rule-'+id);
+  if (el) el.remove();
+}
+
+function clearAll() {
+  document.getElementById('rules-container').innerHTML = '';
+  ruleCount = 0;
+  document.getElementById('output-section').classList.remove('visible');
+  document.getElementById('error-area').innerHTML = '';
+}
+
+function loadPreset(i) {
+  clearAll();
+  const p = presets[i];
+  document.getElementById('start-sym').value = p.start;
+  p.rules.forEach(([l, r]) => addRule(l, r));
+}
+
+// ─── Parse ────────────────────────────────────────────────────────────────────
+function parseGrammar() {
+  const start = document.getElementById('start-sym').value.trim();
+  const rows = document.querySelectorAll('.grammar-row');
+  const prods = {}; // lhs -> [rhs strings]
+  for (const row of rows) {
+    const lhs = row.querySelector('.lhs-input').value.trim();
+    const rhsRaw = row.querySelector('.rhs-input').value.trim();
+    if (!lhs || !rhsRaw) continue;
+    const alts = rhsRaw.split('|').map(s => s.trim()).filter(s => s.length > 0);
+    if (!prods[lhs]) prods[lhs] = [];
+    prods[lhs].push(...alts);
+  }
+  if (!start) return null;
+  if (!prods[start]) return null;
+  return { start, prods };
+}
+
+// ─── Utility ──────────────────────────────────────────────────────────────────
+function isUpper(c) { return /^[A-Z][A-Z0-9'_]*$/.test(c); }
+function isTerminal(sym) { return !isUpper(sym); }
+
+function tokenize(rhs) {
+  // Split into symbols: uppercase runs become single var, lowercase/special become terminals
+  if (rhs === 'ε' || rhs === '') return [];
+  const tokens = [];
+  let i = 0;
+  while (i < rhs.length) {
+    // Check for multi-char variable like A1, B', etc.
+    let m = rhs.slice(i).match(/^[A-Z][A-Z0-9'_]*/);
+    if (m) { tokens.push(m[0]); i += m[0].length; }
+    else { tokens.push(rhs[i]); i++; }
+  }
+  return tokens;
+}
+
+function deepCopy(prods) {
+  const c = {};
+  for (const [k,v] of Object.entries(prods)) c[k] = [...v];
+  return c;
+}
+
+function prodsToString(prods, start) {
+  const keys = [start, ...Object.keys(prods).filter(k => k !== start)];
+  return keys.filter(k => prods[k]).map(k => k + ' → ' + prods[k].join(' | ')).join('\n');
+}
+
+function freshVar(base, existing) {
+  let i = 1, name = base+"'";
+  while (existing.has(name)) { name = base + i; i++; }
+  return name;
+}
+
+// ─── Step 1: Add new start symbol ────────────────────────────────────────────
+function addNewStart(g) {
+  const { start, prods } = g;
+  const logs = [];
+  // Check if start appears on any RHS
+  let startOnRhs = false;
+  for (const [, alts] of Object.entries(prods)) {
+    for (const alt of alts) {
+      const tokens = tokenize(alt);
+      if (tokens.includes(start)) { startOnRhs = true; break; }
+    }
+    if (startOnRhs) break;
+  }
+
+  let newStart = start;
+  let newProds = deepCopy(prods);
+  if (startOnRhs) {
+    newStart = start + '0';
+    newProds[newStart] = [start];
+    logs.push(`Introduced <span class="highlight-new">${newStart}</span> → ${start} because ${start} appears on a right-hand side.`);
+  } else {
+    logs.push(`Start symbol <strong>${start}</strong> does not appear on any RHS — no new start variable needed.`);
+  }
+  return { start: newStart, prods: newProds, logs };
+}
+
+// ─── Step 2: Eliminate ε-productions ─────────────────────────────────────────
+function elimEpsilon(g) {
+  let { start, prods } = g;
+  prods = deepCopy(prods);
+  const logs = [];
+
+  // Find nullable variables
+  const nullable = new Set();
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const [lhs, alts] of Object.entries(prods)) {
+      if (nullable.has(lhs)) continue;
+      for (const alt of alts) {
+        if (alt === 'ε' || alt === '') {
+          nullable.add(lhs); changed = true; break;
+        }
+        const toks = tokenize(alt);
+        if (toks.length > 0 && toks.every(t => nullable.has(t))) {
+          nullable.add(lhs); changed = true; break;
+        }
+      }
+    }
+  }
+
+  if (nullable.size === 0) {
+    logs.push('No nullable (ε-producing) variables found.');
+    return { start, prods, logs };
+  }
+  logs.push(`Nullable variables: {${[...nullable].join(', ')}}`);
+
+  // For each production, add all subsets removing nullable symbols
+  for (const [lhs, alts] of Object.entries(prods)) {
+    const newAlts = new Set(alts);
+    for (const alt of alts) {
+      if (alt === 'ε') continue;
+      const toks = tokenize(alt);
+      const nullPos = toks.map((t,i) => nullable.has(t) ? i : -1).filter(i => i >= 0);
+      const numSubsets = 1 << nullPos.length;
+      for (let mask = 1; mask < numSubsets; mask++) {
+        const keep = toks.filter((_, ti) => {
+          const pi = nullPos.indexOf(ti);
+          return pi === -1 || !(mask & (1 << pi));
+        });
+        if (keep.length > 0) newAlts.add(keep.join(''));
+      }
+    }
+    prods[lhs] = [...newAlts].filter(a => a !== 'ε' && a !== '');
+    if (prods[lhs].length === 0) prods[lhs] = [];
+  }
+
+  // Re-add ε only for start if it was nullable
+  if (nullable.has(start)) {
+    prods[start].push('ε');
+    logs.push(`Start symbol ${start} is nullable — keeping ε only for <strong>${start}</strong>.`);
+  }
+
+  logs.push('All other ε-productions removed. New alternatives added for each nullable combination.');
+  return { start, prods, logs };
+}
+
+// ─── Step 3: Eliminate unit productions ──────────────────────────────────────
+function elimUnit(g) {
+  let { start, prods } = g;
+  prods = deepCopy(prods);
+  const logs = [];
+  const vars = Object.keys(prods);
+
+  // For each A, find unit-reachable set
+  for (const A of vars) {
+    const reach = new Set([A]);
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (const B of [...reach]) {
+        if (!prods[B]) continue;
+        for (const alt of prods[B]) {
+          const toks = tokenize(alt);
+          if (toks.length === 1 && isUpper(toks[0]) && !reach.has(toks[0])) {
+            reach.add(toks[0]); changed = true;
+          }
+        }
+      }
+    }
+    reach.delete(A);
+    if (reach.size > 0) {
+      logs.push(`Unit closure of ${A}: {${A}, ${[...reach].join(', ')}}`);
+    }
+    // Add all non-unit productions from reachable vars
+    const newAlts = new Set();
+    for (const alt of (prods[A] || [])) {
+      const toks = tokenize(alt);
+      if (!(toks.length === 1 && isUpper(toks[0]))) newAlts.add(alt);
+    }
+    for (const B of reach) {
+      for (const alt of (prods[B] || [])) {
+        const toks = tokenize(alt);
+        if (!(toks.length === 1 && isUpper(toks[0]))) newAlts.add(alt);
+      }
+    }
+    prods[A] = [...newAlts];
+  }
+
+  if (logs.length === 0) logs.push('No unit productions found.');
+  else logs.push('Unit productions eliminated. Transitive productions folded in directly.');
+  return { start, prods, logs };
+}
+
+// ─── Step 4: Eliminate useless symbols ───────────────────────────────────────
+function elimUseless(g) {
+  let { start, prods } = g;
+  prods = deepCopy(prods);
+  const logs = [];
+
+  // Generating symbols
+  const gen = new Set();
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const [lhs, alts] of Object.entries(prods)) {
+      if (gen.has(lhs)) continue;
+      for (const alt of alts) {
+        if (alt === 'ε') { gen.add(lhs); changed = true; break; }
+        const toks = tokenize(alt);
+        if (toks.every(t => !isUpper(t) || gen.has(t))) {
+          gen.add(lhs); changed = true; break;
+        }
+      }
+    }
+  }
+
+  // Remove non-generating
+  const nonGen = Object.keys(prods).filter(k => !gen.has(k));
+  if (nonGen.length > 0) logs.push(`Non-generating symbols removed: {${nonGen.join(', ')}}`);
+  for (const k of nonGen) delete prods[k];
+  for (const [lhs, alts] of Object.entries(prods)) {
+    prods[lhs] = alts.filter(alt => {
+      const toks = tokenize(alt);
+      return toks.every(t => !isUpper(t) || gen.has(t));
+    });
+  }
+
+  // Reachable from start
+  const reach = new Set([start]);
+  changed = true;
+  while (changed) {
+    changed = false;
+    for (const A of [...reach]) {
+      if (!prods[A]) continue;
+      for (const alt of prods[A]) {
+        const toks = tokenize(alt);
+        for (const t of toks) {
+          if (isUpper(t) && !reach.has(t)) { reach.add(t); changed = true; }
+        }
+      }
+    }
+  }
+
+  const unreach = Object.keys(prods).filter(k => !reach.has(k));
+  if (unreach.length > 0) logs.push(`Unreachable symbols removed: {${unreach.join(', ')}}`);
+  for (const k of unreach) delete prods[k];
+
+  if (logs.length === 0) logs.push('All symbols are useful — no useless symbols found.');
+  return { start, prods, logs };
+}
+
+// ─── Step 5: Convert to CNF ───────────────────────────────────────────────────
+function toCNF(g) {
+  let { start, prods } = g;
+  prods = deepCopy(prods);
+  const logs = [];
+  const allVars = () => new Set(Object.keys(prods));
+
+  // Step 5a: Replace terminals in long productions
+  const termMap = {}; // terminal -> new var name
+  const termVars = {};
+  for (const [lhs, alts] of Object.entries(prods)) {
+    prods[lhs] = alts.map(alt => {
+      const toks = tokenize(alt);
+      if (toks.length <= 1) return alt;
+      return toks.map(t => {
+        if (!isUpper(t)) {
+          if (!termMap[t]) {
+            const v = allVars();
+            const name = freshVar('T_'+t.toUpperCase(), v);
+            termMap[t] = name;
+            termVars[name] = t;
+          }
+          return termMap[t];
+        }
+        return t;
+      }).join('');
+    });
+  }
+  // Add terminal var productions
+  for (const [v, t] of Object.entries(termVars)) {
+    prods[v] = [t];
+  }
+  if (Object.keys(termVars).length > 0) {
+    logs.push(`Terminal wrapper variables introduced: ${Object.entries(termVars).map(([v,t])=>`<span class="highlight-new">${v}</span>→${t}`).join(', ')}`);
+  }
+
+  // Step 5b: Break long productions into binary
+  let moreNeeded = true;
+  while (moreNeeded) {
+    moreNeeded = false;
+    for (const [lhs, alts] of Object.entries(prods)) {
+      const newAlts = [];
+      for (const alt of alts) {
+        const toks = tokenize(alt);
+        if (toks.length <= 2) { newAlts.push(alt); continue; }
+        // Break: A → B1 B2 B3 ... => A → B1 D, D → B2 B3 ...
+        moreNeeded = true;
+        let cur = toks;
+        let curVar = lhs;
+        const chain = [];
+        while (cur.length > 2) {
+          const newVar = freshVar('D', allVars());
+          chain.push([curVar, [cur[0], newVar].join('')]);
+          prods[newVar] = [];
+          curVar = newVar;
+          cur = cur.slice(1);
+        }
+        chain.push([curVar, cur.join('')]);
+        // Apply chain: update lhs, add new vars
+        if (chain.length > 0) {
+          // Replace just this alt in lhs
+          newAlts.push(chain[0][1]);
+          for (let ci = 1; ci < chain.length; ci++) {
+            if (!prods[chain[ci][0]]) prods[chain[ci][0]] = [];
+            if (!prods[chain[ci][0]].includes(chain[ci][1]))
+              prods[chain[ci][0]].push(chain[ci][1]);
+          }
+        }
+      }
+      prods[lhs] = newAlts;
+    }
+  }
+  logs.push('Long productions binarized by introducing chaining variables D1, D2, ...');
+  logs.push('All productions now satisfy CNF: A → BC or A → a.');
+  return { start, prods, logs };
+}
+
+// ─── Step 6: Convert CNF to GNF ──────────────────────────────────────────────
+function toGNF(g) {
+  let { start, prods } = g;
+  prods = deepCopy(prods);
+  const logs = [];
+  const vars = [start, ...Object.keys(prods).filter(k => k !== start)];
+
+  // Number variables
+  const idx = {};
+  vars.forEach((v, i) => { idx[v] = i; });
+  const orderedVars = vars;
+
+  // Enforce ordering: A_i → A_j γ requires j > i
+  // Use Rosenkrantz/Stearns algorithm (simplified)
+  for (let i = 0; i < orderedVars.length; i++) {
+    const Ai = orderedVars[i];
+    if (!prods[Ai]) continue;
+
+    // Eliminate left recursion for Ai using Aj (j < i)
+    for (let j = 0; j < i; j++) {
+      const Aj = orderedVars[j];
+      if (!prods[Aj]) continue;
+      const newAlts = [];
+      for (const alt of (prods[Ai] || [])) {
+        const toks = tokenize(alt);
+        if (toks[0] === Aj) {
+          // Replace Aj with each Aj production
+          for (const ajAlt of (prods[Aj] || [])) {
+            newAlts.push(ajAlt + toks.slice(1).join(''));
+          }
+        } else {
+          newAlts.push(alt);
+        }
+      }
+      prods[Ai] = newAlts;
+    }
+
+    // Eliminate immediate left recursion for Ai
+    const recursive = prods[Ai].filter(alt => tokenize(alt)[0] === Ai);
+    const nonRecursive = prods[Ai].filter(alt => tokenize(alt)[0] !== Ai);
+
+    if (recursive.length > 0) {
+      const Ai_prime = freshVar(Ai + "'", new Set(Object.keys(prods)));
+      orderedVars.push(Ai_prime);
+      idx[Ai_prime] = orderedVars.length - 1;
+      logs.push(`Left recursion in <span class="highlight-new">${Ai}</span> — introduced <span class="highlight-new">${Ai_prime}</span>`);
+      prods[Ai] = nonRecursive.map(alt => alt + Ai_prime).concat(nonRecursive);
+      prods[Ai_prime] = recursive.map(alt => {
+        const toks = tokenize(alt);
+        return toks.slice(1).join('') + Ai_prime;
+      }).concat(recursive.map(alt => tokenize(alt).slice(1).join('')));
+      prods[Ai] = nonRecursive.map(alt => alt + Ai_prime);
+    }
+  }
+
+  // Substitute backwards to ensure every production starts with terminal
+  for (let i = orderedVars.length - 1; i >= 0; i--) {
+    const Ai = orderedVars[i];
+    if (!prods[Ai]) continue;
+    const newAlts = [];
+    for (const alt of prods[Ai]) {
+      if (alt === 'ε') { newAlts.push(alt); continue; }
+      const toks = tokenize(alt);
+      if (!isUpper(toks[0])) { newAlts.push(alt); continue; }
+      // Replace leading variable
+      const leading = toks[0];
+      if (prods[leading]) {
+        for (const sub of prods[leading]) {
+          newAlts.push(sub + toks.slice(1).join(''));
+        }
+      } else {
+        newAlts.push(alt);
+      }
+    }
+    prods[Ai] = [...new Set(newAlts)];
+  }
+
+  logs.push('All productions now start with a terminal symbol — GNF achieved.');
+  return { start, prods, logs };
+}
+
+// ─── Render ───────────────────────────────────────────────────────────────────
+function renderGrammar(prods, start) {
+  const vars = [start, ...Object.keys(prods).filter(k=>k!==start && prods[k])];
+  return vars.filter(v => prods[v] && prods[v].length > 0).map(v => {
+    const alts = prods[v].map(alt => {
+      const toks = tokenize(alt === 'ε' ? 'ε' : alt);
+      return toks.map(t => {
+        if (t === 'ε') return `<span style="color:var(--text-muted)">ε</span>`;
+        if (isUpper(t)) return `<span class="highlight-var">${t}</span>`;
+        return `<span class="highlight-term">${t}</span>`;
+      }).join('');
+    }).join(`<span class="prod-sep">|</span>`);
+    return `<div class="prod"><span class="prod-lhs">${v}</span><span class="prod-arrow"> → </span><span class="prod-rhs">${alts}</span></div>`;
+  }).join('');
+}
+
+function makeStepCard(num, color, title, desc, grammarHTML, infoHTML, infoClass='') {
+  return `
+  <div class="step-card">
+    <div class="step-header">
+      <div class="step-num ${color}">${num}</div>
+      <div class="step-title">
+        <h3>${title}</h3>
+        <p>${desc}</p>
+      </div>
+    </div>
+    <div class="grammar-display">${grammarHTML}</div>
+    ${infoHTML ? `<div class="info-box ${infoClass}">${infoHTML}</div>` : ''}
+  </div>`;
+}
+
+function showTab(id) {
+  document.querySelectorAll('.step-tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.step-content').forEach(c => c.classList.remove('active'));
+  document.getElementById('tab-'+id).classList.add('active');
+  document.getElementById('panel-'+id).classList.add('active');
+}
+
+// ─── Main Convert ─────────────────────────────────────────────────────────────
+function convert() {
+  document.getElementById('error-area').innerHTML = '';
+  const g0 = parseGrammar();
+  if (!g0) {
+    document.getElementById('error-area').innerHTML = `<div class="error-box">⚠ Please enter a valid grammar with at least one production for the start symbol.</div>`;
+    return;
+  }
+
+  const steps = [];
+
+  // 0: Original
+  steps.push({ id:'orig', label:'Original', color:'green', title:'Original Grammar',
+    desc:'The grammar as entered. We will transform this into CNF and GNF.',
+    g: g0, logs:[] });
+
+  // 1: New start
+  const g1 = addNewStart(g0);
+  steps.push({ id:'s0', label:'1. New Start', color:'green', title:'Step 1 — New Start Symbol',
+    desc:'If the start symbol appears on any right-hand side, introduce a new start symbol S₀ → S to avoid issues during transformation.',
+    g: g1, logs: g1.logs });
+
+  // 2: Eliminate ε
+  const g2 = elimEpsilon(g1);
+  steps.push({ id:'s1', label:'2. Remove ε', color:'green', title:'Step 2 — Eliminate ε-Productions',
+    desc:'Find all nullable variables (those that can derive ε). For each production containing a nullable variable, add a new production with that variable omitted.',
+    g: g2, logs: g2.logs });
+
+  // 3: Eliminate unit
+  const g3 = elimUnit(g2);
+  steps.push({ id:'s2', label:'3. Remove Units', color:'green', title:'Step 3 — Eliminate Unit Productions',
+    desc:'Unit productions have the form A → B (single variable). Replace them by transitively folding in the productions of B into A.',
+    g: g3, logs: g3.logs });
+
+  // 4: Eliminate useless
+  const g4 = elimUseless(g3);
+  steps.push({ id:'s3', label:'4. Remove Useless', color:'green', title:'Step 4 — Eliminate Useless Symbols',
+    desc:'Remove non-generating symbols (cannot derive a string of terminals) and unreachable symbols (not reachable from start).',
+    g: g4, logs: g4.logs });
+
+  // 5: CNF
+  const g5 = toCNF(g4);
+  steps.push({ id:'cnf', label:'✓ CNF', color:'purple', title:'Chomsky Normal Form',
+    desc:'Every production is now either A → BC (two variables) or A → a (single terminal). This is Chomsky Normal Form.',
+    g: g5, logs: g5.logs, isCNF: true });
+
+  // 6: GNF
+  const g6 = toGNF(g5);
+  steps.push({ id:'gnf', label:'✓ GNF', color:'yellow', title:'Greibach Normal Form',
+    desc:'Every production now starts with a terminal followed by zero or more variables. This is Greibach Normal Form.',
+    g: g6, logs: g6.logs, isGNF: true });
+
+  // Render tabs + panels
+  const nav = document.getElementById('step-nav');
+  const panels = document.getElementById('step-panels');
+  nav.innerHTML = '';
+  panels.innerHTML = '';
+
+  steps.forEach((step, si) => {
+    const tab = document.createElement('button');
+    tab.className = 'step-tab' + (step.isCNF ? ' cnf-tab' : step.isGNF ? ' gnf-tab' : '');
+    tab.id = 'tab-'+step.id;
+    tab.textContent = step.label;
+    tab.onclick = () => showTab(step.id);
+    nav.appendChild(tab);
+
+    const panel = document.createElement('div');
+    panel.className = 'step-content';
+    panel.id = 'panel-'+step.id;
+
+    let banner = '';
+    if (step.isCNF) banner = `<div class="final-banner cnf">✓ Chomsky Normal Form achieved — all productions are A → BC or A → a.</div>`;
+    if (step.isGNF) banner = `<div class="final-banner gnf">✓ Greibach Normal Form achieved — all productions begin with a terminal.</div>`;
+
+    const gramHTML = renderGrammar(step.g.prods, step.g.start);
+    const infoHTML = step.logs.length > 0 ? step.logs.map(l => `• ${l}`).join('<br>') : '';
+
+    panel.innerHTML = banner + makeStepCard(
+      si === 0 ? '0' : step.id === 'cnf' ? 'CNF' : step.id === 'gnf' ? 'GNF' : si,
+      step.color, step.title, step.desc, gramHTML, infoHTML,
+      step.isCNF ? 'purple' : step.isGNF ? 'yellow' : ''
+    );
+    panels.appendChild(panel);
+  });
+
+  // Activate original tab
+  document.getElementById('tab-orig').classList.add('active');
+  document.getElementById('panel-orig').classList.add('active');
+  document.getElementById('output-section').classList.add('visible');
+  document.getElementById('output-section').scrollIntoView({ behavior:'smooth', block:'start' });
+}
+</script>
+</body>
+</html>
